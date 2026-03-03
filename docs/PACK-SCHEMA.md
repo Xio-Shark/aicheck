@@ -36,3 +36,18 @@
   "generated_at": "2026-03-03T00:00:00Z"
 }
 ```
+
+当启用 `--llm on` 且输出 `--format json` 时，CLI 会输出包装结构：
+
+```json
+{
+  "pack": { "...同上..." },
+  "llm": {
+    "provider": "string",
+    "model": "string",
+    "endpoint": "string",
+    "summary": "string|null",
+    "payload_preview": "string"
+  }
+}
+```

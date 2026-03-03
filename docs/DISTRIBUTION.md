@@ -5,10 +5,16 @@
 - 文件：`.github/workflows/release.yml`
 - 触发：`v*` tag 或手动触发
 - 流程：
-  1. 先执行只读审计与测试
-  2. 按平台构建二进制
+  1. 先执行只读审计与测试（`--features llm`）
+  2. 按平台构建二进制（`aidoc-cli --features llm`）
   3. 打包产物并生成 `.sha256`
   4. 上传到 GitHub Release
+
+## LLM 运行前提
+
+- 本地模型：`ollama`，默认端点 `http://localhost:11434`
+- 远程模型：`openai`/`anthropic`/`custom`，需设置 `AIDOC_API_KEY`
+- 仅发送脱敏后的 pack，支持 `--llm-dry-run` 预览请求体
 
 ## 产物命名
 

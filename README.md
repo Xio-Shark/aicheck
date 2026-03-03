@@ -10,7 +10,7 @@
 4. `redact`：仅脱敏。
 5. `explain`：解释将执行的探针范围与风险边界。
 6. 自动输出“为什么在编译器/IDE 中不可用”的候选原因与修复建议。
-7. 内置 40+ 条高频签名规则（pip/npm/git/docker/java/cargo/go/代理/证书/权限/WSL）。
+7. 内置 80+ 条高频签名规则（pip/npm/git/docker/java/maven/gradle/cargo/go/代理/证书/权限/WSL）。
 
 ## 只读承诺
 
@@ -26,12 +26,24 @@ cargo run -p aidoc-cli -- explain
 printf "bash: pip: command not found\n" | cargo run -p aidoc-cli -- paste --format md
 ```
 
+## LLM 摘要（可选）
+
+```bash
+source ~/.cargo/env
+cargo run -p aidoc-cli --features llm -- \
+  diagnose --format md --llm on --llm-provider ollama --llm-dry-run
+```
+
+- 配置优先级：CLI 参数 > 环境变量 > `~/.config/aidoc/llm.toml`（Windows 为 `%APPDATA%\\aidoc\\llm.toml`）
+- 远程 provider（`openai`/`anthropic`）需设置 `AIDOC_API_KEY`
+
 ## 一键命令
 
 ```bash
 source ~/.cargo/env
 make explain
 make test
+make test-llm
 make verify-readonly
 ```
 

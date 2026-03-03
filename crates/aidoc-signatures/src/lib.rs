@@ -58,7 +58,7 @@ static RULES: &[Rule] = &[
         id: "npm_not_found",
         category: Category::Path,
         title: "npm executable not found",
-        patterns: &["npm: command not found", "'npm' is not recognized"],
+        patterns: &["bash: npm: command not found", "'npm' is not recognized"],
         verify_commands: &["node -v", "which npm", "where npm"],
         cause_en: "Node.js runtime or npm shim is not available in PATH.",
         cause_zh: "Node.js 或 npm shim 未进入 PATH。",
@@ -779,6 +779,559 @@ static RULES: &[Rule] = &[
         ],
     },
     Rule {
+        id: "pip_hash_mismatch",
+        category: Category::Dependency,
+        title: "pip hash verification mismatch",
+        patterns: &[
+            "these packages do not match the hashes",
+            "hashes are required in --require-hashes mode",
+        ],
+        verify_commands: &[
+            "python -m pip --version",
+            "python -m pip install --require-hashes -r requirements.txt",
+        ],
+        cause_en: "Downloaded package hash does not match the pinned requirement hash.",
+        cause_zh: "下载包哈希与 requirements 锁定值不一致。",
+        fix_suggestions_en: &[
+            "Verify package source before updating requirement hashes.",
+            "Use trusted index/proxy for dependency download.",
+        ],
+        fix_suggestions_zh: &[
+            "更新哈希前先确认包来源可信。",
+            "使用可信镜像或代理下载依赖。",
+        ],
+    },
+    Rule {
+        id: "pip_no_matching_distribution",
+        category: Category::Version,
+        title: "No matching distribution for package",
+        patterns: &["no matching distribution found for"],
+        verify_commands: &["python --version", "python -m pip index versions <package>"],
+        cause_en: "Requested package version is incompatible with current Python/platform.",
+        cause_zh: "请求的包版本与当前 Python 或平台不兼容。",
+        fix_suggestions_en: &[
+            "Select a package version compatible with current runtime.",
+            "Upgrade Python when package requires newer interpreter.",
+        ],
+        fix_suggestions_zh: &[
+            "选择与当前运行时兼容的包版本。",
+            "若包要求更高版本，请升级 Python。",
+        ],
+    },
+    Rule {
+        id: "pip_requires_python_mismatch",
+        category: Category::Version,
+        title: "Package requires different Python version",
+        patterns: &["require a different python version", "requires-python"],
+        verify_commands: &["python --version", "python -m pip debug --verbose"],
+        cause_en: "Current interpreter version is outside package Requires-Python range.",
+        cause_zh: "当前解释器版本不满足包的 Requires-Python 约束。",
+        fix_suggestions_en: &[
+            "Switch interpreter to compatible major/minor version.",
+            "Pin package to a release that supports current Python.",
+        ],
+        fix_suggestions_zh: &[
+            "切换到兼容的 Python 主次版本。",
+            "将依赖固定到支持当前 Python 的版本。",
+        ],
+    },
+    Rule {
+        id: "pip_proxy_auth_required",
+        category: Category::Proxy,
+        title: "Proxy requires authentication for pip",
+        patterns: &["407 proxy authentication required", "proxyerror"],
+        verify_commands: &["echo $HTTP_PROXY", "python -m pip config list"],
+        cause_en: "Proxy is configured but credentials are missing/invalid.",
+        cause_zh: "已配置代理，但认证凭据缺失或无效。",
+        fix_suggestions_en: &[
+            "Set valid proxy credentials in environment or pip config.",
+            "Test proxy reachability with curl HEAD first.",
+        ],
+        fix_suggestions_zh: &[
+            "在环境变量或 pip 配置中设置有效代理凭据。",
+            "先用 curl HEAD 验证代理可达性。",
+        ],
+    },
+    Rule {
+        id: "pip_index_connection_failed",
+        category: Category::Network,
+        title: "pip cannot connect to package index",
+        patterns: &[
+            "httpsconnectionpool(host='pypi.org'",
+            "max retries exceeded with url",
+        ],
+        verify_commands: &["curl -I https://pypi.org", "python -m pip config list"],
+        cause_en: "Network path to package index is unstable or blocked.",
+        cause_zh: "到包索引站点的网络路径不稳定或被拦截。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "venv_activation_missing",
+        category: Category::Path,
+        title: "Virtual environment activation script missing",
+        patterns: &[
+            "venv/bin/activate: no such file or directory",
+            ".venv/scripts/activate is not recognized",
+        ],
+        verify_commands: &["pwd", "ls -la", "python -m venv .venv"],
+        cause_en: "Current directory does not contain expected virtual environment.",
+        cause_zh: "当前目录缺少预期的虚拟环境目录。",
+        fix_suggestions_en: &[
+            "Create virtual environment in project root before activation.",
+            "Run activation command with path that matches current shell.",
+        ],
+        fix_suggestions_zh: &[
+            "在项目根目录先创建虚拟环境再激活。",
+            "使用与当前 shell 匹配的激活脚本路径。",
+        ],
+    },
+    Rule {
+        id: "node_engine_incompatible",
+        category: Category::Version,
+        title: "Node engine version incompatible",
+        patterns: &[
+            "the engine \"node\" is incompatible with this module",
+            "expected version",
+        ],
+        verify_commands: &["node -v", "npm config get engine-strict"],
+        cause_en: "Current Node.js version does not satisfy package engines constraint.",
+        cause_zh: "当前 Node.js 版本不满足包的 engines 约束。",
+        fix_suggestions_en: &[
+            "Switch to project-required Node LTS version.",
+            "Align CI and local Node version strategy.",
+        ],
+        fix_suggestions_zh: &[
+            "切换到项目要求的 Node LTS 版本。",
+            "统一 CI 与本地 Node 版本策略。",
+        ],
+    },
+    Rule {
+        id: "npm_ci_lock_missing",
+        category: Category::Dependency,
+        title: "npm ci requires lockfile",
+        patterns: &["npm ci can only install with an existing package-lock.json"],
+        verify_commands: &["ls -la", "npm -v"],
+        cause_en: "npm ci requires package-lock.json but lockfile is missing.",
+        cause_zh: "npm ci 需要 package-lock.json，但当前缺失锁文件。",
+        fix_suggestions_en: &[
+            "Commit package-lock.json to repository.",
+            "Use npm install only when lockfile generation is intended.",
+        ],
+        fix_suggestions_zh: &[
+            "将 package-lock.json 提交到仓库。",
+            "仅在需要生成锁文件时使用 npm install。",
+        ],
+    },
+    Rule {
+        id: "npm_integrity_checksum_failed",
+        category: Category::Dependency,
+        title: "npm tarball integrity check failed",
+        patterns: &["integrity checksum failed when using sha512"],
+        verify_commands: &["npm cache verify", "npm config get registry"],
+        cause_en: "Downloaded tarball integrity does not match lockfile metadata.",
+        cause_zh: "下载 tarball 的完整性与锁文件元数据不一致。",
+        fix_suggestions_en: &[
+            "Verify registry mirror integrity and clear corrupted cache.",
+            "Regenerate lockfile only after dependency source is confirmed.",
+        ],
+        fix_suggestions_zh: &[
+            "验证镜像源完整性并清理损坏缓存。",
+            "确认依赖来源后再重建锁文件。",
+        ],
+    },
+    Rule {
+        id: "npm_auth_e401",
+        category: Category::Permission,
+        title: "npm authentication required (E401)",
+        patterns: &[
+            "npm err! code e401",
+            "unable to authenticate, need: basic realm",
+        ],
+        verify_commands: &["npm whoami", "npm config get registry"],
+        cause_en: "Registry requires authentication token but current auth is invalid.",
+        cause_zh: "仓库需要认证令牌，但当前认证信息无效。",
+        fix_suggestions_en: &[
+            "Refresh npm token and verify registry scope mapping.",
+            "Avoid storing plain credentials in project files.",
+        ],
+        fix_suggestions_zh: &[
+            "更新 npm 令牌并核对 registry scope 映射。",
+            "避免在项目文件中保存明文凭据。",
+        ],
+    },
+    Rule {
+        id: "npm_tar_unpack_error",
+        category: Category::Dependency,
+        title: "npm tar archive unpack error",
+        patterns: &["npm err! tar_bad_archive", "unrecognized archive format"],
+        verify_commands: &["npm cache verify", "npm config get registry"],
+        cause_en: "Package archive is corrupted in transit or cache.",
+        cause_zh: "包归档在传输或缓存中损坏。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "yarn_not_found",
+        category: Category::Path,
+        title: "Yarn executable not found",
+        patterns: &["yarn: command not found", "'yarn' is not recognized"],
+        verify_commands: &["yarn -v", "corepack --version"],
+        cause_en: "Yarn package manager is not installed or not in PATH.",
+        cause_zh: "Yarn 包管理器未安装或未进入 PATH。",
+        fix_suggestions_en: &[
+            "Enable corepack or install yarn globally.",
+            "Reopen terminal after package manager installation.",
+        ],
+        fix_suggestions_zh: &["启用 corepack 或全局安装 yarn。", "安装完成后重启终端。"],
+    },
+    Rule {
+        id: "pnpm_not_found",
+        category: Category::Path,
+        title: "pnpm executable not found",
+        patterns: &["pnpm: command not found", "'pnpm' is not recognized"],
+        verify_commands: &["pnpm -v", "corepack --version"],
+        cause_en: "pnpm package manager is not installed or not in PATH.",
+        cause_zh: "pnpm 包管理器未安装或未进入 PATH。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "git_non_fast_forward",
+        category: Category::Dependency,
+        title: "Git push rejected by non-fast-forward",
+        patterns: &["non-fast-forward", "[rejected]"],
+        verify_commands: &["git status -sb", "git log --oneline --decorate -5"],
+        cause_en: "Local branch history is behind remote or diverged.",
+        cause_zh: "本地分支历史落后于远端或已分叉。",
+        fix_suggestions_en: &[
+            "Integrate remote updates before pushing.",
+            "Use rebase/merge strategy defined by project workflow.",
+        ],
+        fix_suggestions_zh: &[
+            "先整合远端更新再推送。",
+            "按项目规范选择 rebase 或 merge 策略。",
+        ],
+    },
+    Rule {
+        id: "git_merge_conflict",
+        category: Category::Dependency,
+        title: "Git merge conflict requires manual resolution",
+        patterns: &["automatic merge failed; fix conflicts and then commit the result"],
+        verify_commands: &["git status", "git diff --name-only --diff-filter=U"],
+        cause_en: "Auto-merge failed due to conflicting changes in same files.",
+        cause_zh: "同一文件存在冲突修改，自动合并失败。",
+        fix_suggestions_en: &[
+            "Resolve conflict markers and run tests before commit.",
+            "Keep conflict resolution aligned with target branch behavior.",
+        ],
+        fix_suggestions_zh: &[
+            "处理冲突标记后执行测试再提交。",
+            "冲突解决结果需与目标分支行为一致。",
+        ],
+    },
+    Rule {
+        id: "git_detached_head",
+        category: Category::Dependency,
+        title: "Git operation in detached HEAD",
+        patterns: &["fatal: you are not currently on a branch"],
+        verify_commands: &["git status -sb", "git branch --show-current"],
+        cause_en: "Repository is in detached HEAD state and lacks active branch context.",
+        cause_zh: "仓库处于 detached HEAD 状态，缺少活动分支上下文。",
+        fix_suggestions_en: &[
+            "Create/switch to a branch before push operations.",
+            "Avoid committing directly on detached commit refs.",
+        ],
+        fix_suggestions_zh: &[
+            "推送前先创建或切换到分支。",
+            "避免在 detached 提交上直接开发。",
+        ],
+    },
+    Rule {
+        id: "git_host_key_verification_failed",
+        category: Category::Cert,
+        title: "SSH host key verification failed",
+        patterns: &["host key verification failed"],
+        verify_commands: &["ssh -T git@github.com", "ssh-keygen -F github.com"],
+        cause_en: "Known hosts entry is missing or mismatched for remote host key.",
+        cause_zh: "known_hosts 条目缺失或与远端主机密钥不匹配。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "git_lfs_not_installed",
+        category: Category::Dependency,
+        title: "Git LFS executable missing",
+        patterns: &["git-lfs filter-process: git-lfs: command not found"],
+        verify_commands: &["git lfs version", "git config --show-origin -l | rg lfs"],
+        cause_en: "Repository expects Git LFS but local environment lacks git-lfs.",
+        cause_zh: "仓库依赖 Git LFS，但本地缺少 git-lfs。",
+        fix_suggestions_en: &[
+            "Install Git LFS and run git lfs install in current user context.",
+            "Re-clone or re-fetch LFS objects after installation.",
+        ],
+        fix_suggestions_zh: &[
+            "安装 Git LFS 并在当前用户下执行 git lfs install。",
+            "安装后重新拉取 LFS 对象。",
+        ],
+    },
+    Rule {
+        id: "git_shallow_update_rejected",
+        category: Category::Dependency,
+        title: "Shallow repository update rejected",
+        patterns: &["shallow update not allowed"],
+        verify_commands: &["git rev-parse --is-shallow-repository", "git remote -v"],
+        cause_en: "Remote update requires full history while local clone is shallow.",
+        cause_zh: "远端更新需要完整历史，但当前克隆为浅克隆。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "docker_build_context_forbidden",
+        category: Category::Path,
+        title: "Docker build context path is invalid",
+        patterns: &["forbidden path outside the build context"],
+        verify_commands: &["pwd", "docker build -f Dockerfile ."],
+        cause_en: "Dockerfile COPY/ADD references files outside build context.",
+        cause_zh: "Dockerfile 的 COPY/ADD 引用了构建上下文之外的路径。",
+        fix_suggestions_en: &[
+            "Move required files into build context directory.",
+            "Adjust docker build context to project root.",
+        ],
+        fix_suggestions_zh: &[
+            "将所需文件移动到构建上下文目录。",
+            "将 docker build 上下文调整到项目根目录。",
+        ],
+    },
+    Rule {
+        id: "dockerfile_parse_error",
+        category: Category::Dependency,
+        title: "Dockerfile parse syntax error",
+        patterns: &["dockerfile parse error line"],
+        verify_commands: &["docker build --no-cache .", "sed -n '1,120p' Dockerfile"],
+        cause_en: "Dockerfile contains invalid directive syntax.",
+        cause_zh: "Dockerfile 包含非法指令语法。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "docker_manifest_unknown",
+        category: Category::Dependency,
+        title: "Image manifest not found",
+        patterns: &["manifest unknown", "not found: manifest unknown"],
+        verify_commands: &[
+            "docker pull <image>:<tag>",
+            "docker manifest inspect <image>:<tag>",
+        ],
+        cause_en: "Requested image tag does not exist in target registry.",
+        cause_zh: "请求的镜像标签在目标仓库不存在。",
+        fix_suggestions_en: &[
+            "Verify image tag spelling and architecture availability.",
+            "Pin to an existing published image tag.",
+        ],
+        fix_suggestions_zh: &[
+            "核对镜像标签拼写与架构可用性。",
+            "固定为仓库已发布的有效标签。",
+        ],
+    },
+    Rule {
+        id: "docker_network_not_found",
+        category: Category::Network,
+        title: "Docker network not found",
+        patterns: &["network not found"],
+        verify_commands: &["docker network ls", "docker compose config"],
+        cause_en: "Referenced Docker network does not exist in current context.",
+        cause_zh: "当前上下文不存在被引用的 Docker 网络。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "docker_buildx_not_found",
+        category: Category::Path,
+        title: "Docker buildx plugin unavailable",
+        patterns: &["docker: 'buildx' is not a docker command"],
+        verify_commands: &["docker buildx version", "docker --help"],
+        cause_en: "Docker buildx plugin is missing or not discoverable by CLI.",
+        cause_zh: "Docker buildx 插件缺失或 CLI 无法发现。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "docker_login_required",
+        category: Category::Permission,
+        title: "Registry requires docker login",
+        patterns: &["pull access denied for", "may require 'docker login'"],
+        verify_commands: &["docker info", "docker login <registry>"],
+        cause_en: "Registry denies pull due to missing or invalid credentials.",
+        cause_zh: "仓库因认证缺失或无效拒绝镜像拉取。",
+        fix_suggestions_en: &[
+            "Authenticate against the target registry.",
+            "Verify image repository and namespace permissions.",
+        ],
+        fix_suggestions_zh: &["先对目标仓库执行登录认证。", "确认镜像仓库与命名空间权限。"],
+    },
+    Rule {
+        id: "gradle_not_found",
+        category: Category::Path,
+        title: "Gradle executable not found",
+        patterns: &["gradle: command not found", "'gradle' is not recognized"],
+        verify_commands: &["gradle -v", "which gradle", "where gradle"],
+        cause_en: "Gradle CLI is not installed or not present in PATH.",
+        cause_zh: "Gradle CLI 未安装或未进入 PATH。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "maven_java_home_not_defined",
+        category: Category::Version,
+        title: "Maven JAVA_HOME misconfigured",
+        patterns: &[
+            "the java_home environment variable is not defined correctly",
+            "maven",
+        ],
+        verify_commands: &["echo $JAVA_HOME", "mvn -v", "java -version"],
+        cause_en: "JAVA_HOME does not point to a valid JDK location for Maven.",
+        cause_zh: "JAVA_HOME 未指向 Maven 可用的有效 JDK 路径。",
+        fix_suggestions_en: &[
+            "Set JAVA_HOME to JDK root and reopen terminal.",
+            "Avoid pointing JAVA_HOME to JRE-only installation.",
+        ],
+        fix_suggestions_zh: &[
+            "将 JAVA_HOME 设置为 JDK 根目录并重启终端。",
+            "避免将 JAVA_HOME 指向仅含 JRE 的路径。",
+        ],
+    },
+    Rule {
+        id: "maven_dependency_resolution_failed",
+        category: Category::Dependency,
+        title: "Maven dependency resolution failed",
+        patterns: &["could not resolve dependencies for project"],
+        verify_commands: &["mvn -U -X dependency:tree", "echo $HTTP_PROXY"],
+        cause_en: "One or more Maven dependencies cannot be fetched from repositories.",
+        cause_zh: "一个或多个 Maven 依赖无法从仓库拉取。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "maven_invalid_target_release",
+        category: Category::Version,
+        title: "Maven compiler target release invalid",
+        patterns: &["invalid target release"],
+        verify_commands: &["mvn -v", "java -version", "javac -version"],
+        cause_en: "Configured source/target level is unsupported by current JDK.",
+        cause_zh: "配置的 source/target 级别不被当前 JDK 支持。",
+        fix_suggestions_en: &[
+            "Align maven-compiler-plugin release with installed JDK.",
+            "Use toolchains plugin when multiple JDK versions coexist.",
+        ],
+        fix_suggestions_zh: &[
+            "将 maven-compiler-plugin 的 release 与已安装 JDK 对齐。",
+            "多 JDK 并存时使用 toolchains 插件显式指定。",
+        ],
+    },
+    Rule {
+        id: "rustup_not_found",
+        category: Category::Path,
+        title: "rustup executable not found",
+        patterns: &["rustup: command not found", "'rustup' is not recognized"],
+        verify_commands: &["rustup --version", "which rustup", "where rustup"],
+        cause_en: "Rustup toolchain manager is unavailable in current PATH.",
+        cause_zh: "当前 PATH 不可用 rustup 工具链管理器。",
+        fix_suggestions_en: &[
+            "Install rustup and source shell profile again.",
+            "Ensure ~/.cargo/bin is exported in PATH.",
+        ],
+        fix_suggestions_zh: &[
+            "安装 rustup 后重新加载 shell 配置。",
+            "确保 PATH 导出 ~/.cargo/bin。",
+        ],
+    },
+    Rule {
+        id: "rust_toolchain_not_installed",
+        category: Category::Dependency,
+        title: "Requested Rust toolchain is not installed",
+        patterns: &["toolchain 'stable-x86_64-unknown-linux-gnu' is not installed"],
+        verify_commands: &["rustup toolchain list", "rustup show active-toolchain"],
+        cause_en: "Build requests a Rust toolchain not available in local rustup.",
+        cause_zh: "构建请求的 Rust 工具链在本地 rustup 中不存在。",
+        fix_suggestions_en: &[
+            "Install required toolchain with rustup toolchain install.",
+            "Pin toolchain via rust-toolchain.toml for reproducibility.",
+        ],
+        fix_suggestions_zh: &[
+            "使用 rustup toolchain install 安装所需工具链。",
+            "通过 rust-toolchain.toml 固定工具链以保证可复现。",
+        ],
+    },
+    Rule {
+        id: "cargo_frozen_lockfile",
+        category: Category::Dependency,
+        title: "Cargo lockfile update blocked by --frozen",
+        patterns: &["the lock file needs to be updated but --frozen was passed"],
+        verify_commands: &["cargo check --locked", "git status --short Cargo.lock"],
+        cause_en: "Cargo.lock is out of date for manifest changes under frozen mode.",
+        cause_zh: "在 frozen 模式下，Cargo.lock 与清单变更不同步。",
+        fix_suggestions_en: &[
+            "Update lockfile in non-frozen mode and commit the result.",
+            "Use --locked in CI after lockfile is synchronized.",
+        ],
+        fix_suggestions_zh: &[
+            "先在非 frozen 模式更新锁文件并提交。",
+            "锁文件同步后在 CI 使用 --locked。",
+        ],
+    },
+    Rule {
+        id: "cargo_registry_timeout",
+        category: Category::Network,
+        title: "Cargo registry download timeout",
+        patterns: &[
+            "failed to download from `https://index.crates.io`",
+            "operation timed out",
+        ],
+        verify_commands: &["cargo fetch -v", "curl -I https://index.crates.io"],
+        cause_en: "Network to crates index is unstable or blocked by proxy/firewall.",
+        cause_zh: "到 crates 索引的网络不稳定或被代理/防火墙拦截。",
+        fix_suggestions_en: EMPTY_HINTS,
+        fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "cargo_git_fetch_auth",
+        category: Category::Dependency,
+        title: "Cargo git dependency authentication failed",
+        patterns: &[
+            "authentication required but no callback set",
+            "failed to fetch into",
+        ],
+        verify_commands: &["git config --list --show-origin", "ssh -T git@github.com"],
+        cause_en: "Cargo cannot authenticate when fetching git-based dependencies.",
+        cause_zh: "Cargo 拉取 git 依赖时认证失败。",
+        fix_suggestions_en: &[
+            "Configure git credentials/SSH keys for dependency source.",
+            "Ensure non-interactive environment has required auth material.",
+        ],
+        fix_suggestions_zh: &[
+            "为依赖源配置 git 凭据或 SSH 密钥。",
+            "确保非交互环境具备所需认证材料。",
+        ],
+    },
+    Rule {
+        id: "go_required_module_missing",
+        category: Category::Dependency,
+        title: "Go required module missing",
+        patterns: &["no required module provides package"],
+        verify_commands: &["go env GOPROXY", "go mod tidy", "go list -m all"],
+        cause_en: "Requested import path is missing from current module requirements.",
+        cause_zh: "当前模块依赖中缺少对应导入路径。",
+        fix_suggestions_en: &[
+            "Add the missing module requirement and tidy dependencies.",
+            "Verify import path spelling and module boundaries.",
+        ],
+        fix_suggestions_zh: &[
+            "补充缺失模块依赖并整理 go.mod。",
+            "核对导入路径拼写与模块边界。",
+        ],
+    },
+    Rule {
         id: "systemd_not_booted",
         category: Category::Wsl,
         title: "systemd is not available in current environment",
@@ -1126,7 +1679,7 @@ mod tests {
     fn should_match_all_builtin_rules_with_fixtures() {
         let fixtures = vec![
             ("pip: command not found", "pip_not_found"),
-            ("npm: command not found", "npm_not_found"),
+            ("bash: npm: command not found", "npm_not_found"),
             ("gcc: command not found", "gcc_not_found"),
             ("g++: command not found", "gpp_not_found"),
             (
@@ -1234,6 +1787,131 @@ mod tests {
             ("go: command not found", "go_not_found"),
             ("go.sum: checksum mismatch", "go_checksum_mismatch"),
             (
+                "These packages do not match the hashes from the requirements file",
+                "pip_hash_mismatch",
+            ),
+            (
+                "ERROR: Could not find a version that satisfies the requirement foo\nERROR: No matching distribution found for foo",
+                "pip_no_matching_distribution",
+            ),
+            (
+                "Ignored the following versions that require a different python version: 3.0 Requires-Python >=3.11",
+                "pip_requires_python_mismatch",
+            ),
+            (
+                "ProxyError: 407 Proxy Authentication Required",
+                "pip_proxy_auth_required",
+            ),
+            (
+                "HTTPSConnectionPool(host='pypi.org', port=443): Max retries exceeded with url: /simple",
+                "pip_index_connection_failed",
+            ),
+            (
+                "venv/bin/activate: No such file or directory",
+                "venv_activation_missing",
+            ),
+            (
+                "The engine \"node\" is incompatible with this module. Expected version \">=20\"",
+                "node_engine_incompatible",
+            ),
+            (
+                "npm ci can only install with an existing package-lock.json",
+                "npm_ci_lock_missing",
+            ),
+            (
+                "npm ERR! integrity checksum failed when using sha512",
+                "npm_integrity_checksum_failed",
+            ),
+            (
+                "npm ERR! code E401\nUnable to authenticate, need: Basic realm=\"npm\"",
+                "npm_auth_e401",
+            ),
+            (
+                "npm ERR! TAR_BAD_ARCHIVE: Unrecognized archive format",
+                "npm_tar_unpack_error",
+            ),
+            ("yarn: command not found", "yarn_not_found"),
+            ("pnpm: command not found", "pnpm_not_found"),
+            (
+                " ! [rejected] main -> main (non-fast-forward)",
+                "git_non_fast_forward",
+            ),
+            (
+                "Automatic merge failed; fix conflicts and then commit the result.",
+                "git_merge_conflict",
+            ),
+            (
+                "fatal: You are not currently on a branch.",
+                "git_detached_head",
+            ),
+            ("Host key verification failed.", "git_host_key_verification_failed"),
+            (
+                "git-lfs filter-process: git-lfs: command not found",
+                "git_lfs_not_installed",
+            ),
+            (
+                "fatal: shallow update not allowed",
+                "git_shallow_update_rejected",
+            ),
+            (
+                "COPY failed: forbidden path outside the build context",
+                "docker_build_context_forbidden",
+            ),
+            (
+                "dockerfile parse error line 12: unknown instruction: runn",
+                "dockerfile_parse_error",
+            ),
+            (
+                "manifest for repo/demo:dev not found: manifest unknown",
+                "docker_manifest_unknown",
+            ),
+            (
+                "Error response from daemon: network not found",
+                "docker_network_not_found",
+            ),
+            (
+                "docker: 'buildx' is not a docker command.",
+                "docker_buildx_not_found",
+            ),
+            (
+                "pull access denied for private/app, repository does not exist or may require 'docker login'",
+                "docker_login_required",
+            ),
+            ("gradle: command not found", "gradle_not_found"),
+            (
+                "maven: The JAVA_HOME environment variable is not defined correctly",
+                "maven_java_home_not_defined",
+            ),
+            (
+                "Could not resolve dependencies for project com.demo:app:jar:1.0.0",
+                "maven_dependency_resolution_failed",
+            ),
+            (
+                "Fatal error compiling: invalid target release: 21",
+                "maven_invalid_target_release",
+            ),
+            ("rustup: command not found", "rustup_not_found"),
+            (
+                "error: toolchain 'stable-x86_64-unknown-linux-gnu' is not installed",
+                "rust_toolchain_not_installed",
+            ),
+            (
+                "error: the lock file needs to be updated but --frozen was passed to prevent this",
+                "cargo_frozen_lockfile",
+            ),
+            (
+                "error: failed to download from `https://index.crates.io/config.json`\nCaused by: operation timed out",
+                "cargo_registry_timeout",
+            ),
+            (
+                "failed to fetch into: /tmp/cargo-git\nauthentication required but no callback set",
+                "cargo_git_fetch_auth",
+            ),
+            (
+                "no required module provides package github.com/example/foo",
+                "go_required_module_missing",
+            ),
+            (
                 "System has not been booted with systemd as init system (PID 1). Can't operate.",
                 "systemd_not_booted",
             ),
@@ -1300,9 +1978,22 @@ mod tests {
     #[test]
     fn should_have_reasonable_rule_coverage() {
         assert!(
-            super::RULES.len() >= 40,
+            super::RULES.len() >= 80,
             "rule coverage dropped unexpectedly"
         );
+    }
+
+    #[test]
+    fn should_smoke_match_each_rule_primary_pattern() {
+        for rule in super::RULES {
+            let first_pattern = rule.patterns.first().expect("rule must have patterns");
+            let hits = match_signatures(first_pattern);
+            assert!(
+                hits.iter().any(|item| item.id == rule.id),
+                "rule primary pattern should match itself: {}",
+                rule.id
+            );
+        }
     }
 
     use std::collections::HashSet;
