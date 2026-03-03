@@ -52,6 +52,12 @@ cp .env.example .env
 make up
 ```
 
+## 分发（进行中）
+
+- GitHub Release 工作流：`.github/workflows/release.yml`
+- Homebrew Formula 模板：`homebrew-aidoc/Formula/aidoc.rb`
+- npm 包装器：`npm/`（`postinstall` 下载对应平台二进制）
+
 ## 退出码
 
 - `0`: 诊断完成且未发现问题
