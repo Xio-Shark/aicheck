@@ -264,11 +264,7 @@ static RULES: &[Rule] = &[
         id: "java_home_invalid",
         category: Category::Version,
         title: "JAVA_HOME invalid",
-        patterns: &[
-            "java_home",
-            "javac: command not found",
-            "no java runtime present",
-        ],
+        patterns: &["java_home", "no java runtime present"],
         verify_commands: &["java -version", "javac -version", "echo $JAVA_HOME"],
         cause_en: "JAVA_HOME points to invalid location or JDK tools are missing.",
         cause_zh: "JAVA_HOME 指向无效目录，或 JDK 工具缺失。",
@@ -304,6 +300,503 @@ static RULES: &[Rule] = &[
         cause_zh: "DNS 解析器不可用或配置错误。",
         fix_suggestions_en: EMPTY_HINTS,
         fix_suggestions_zh: EMPTY_HINTS,
+    },
+    Rule {
+        id: "node_not_found",
+        category: Category::Path,
+        title: "Node.js executable not found",
+        patterns: &["node: command not found", "'node' is not recognized"],
+        verify_commands: &["node -v", "which node", "where node"],
+        cause_en: "Node.js runtime is not installed or not in PATH.",
+        cause_zh: "Node.js 运行时未安装，或未加入 PATH。",
+        fix_suggestions_en: &[
+            "Install Node.js LTS and reopen terminal/IDE.",
+            "Ensure Node.js install directory is included in PATH.",
+        ],
+        fix_suggestions_zh: &[
+            "安装 Node.js LTS 后重启终端/IDE。",
+            "确保 Node.js 安装目录已加入 PATH。",
+        ],
+    },
+    Rule {
+        id: "git_not_found",
+        category: Category::Path,
+        title: "Git executable not found",
+        patterns: &["git: command not found", "'git' is not recognized"],
+        verify_commands: &["git --version", "which git", "where git"],
+        cause_en: "Git client is not installed or unavailable in PATH.",
+        cause_zh: "Git 客户端未安装，或当前 PATH 不可用。",
+        fix_suggestions_en: &[
+            "Install Git and reopen terminal.",
+            "Verify PATH includes git executable directory.",
+        ],
+        fix_suggestions_zh: &["安装 Git 后重启终端。", "确认 PATH 包含 git 可执行目录。"],
+    },
+    Rule {
+        id: "python_module_not_found",
+        category: Category::Dependency,
+        title: "Python module missing",
+        patterns: &["modulenotfounderror: no module named"],
+        verify_commands: &[
+            "python -m pip list",
+            "python -c \"import site; print(site.getsitepackages())\"",
+        ],
+        cause_en:
+            "Requested Python package is not installed in the active interpreter environment.",
+        cause_zh: "当前解释器环境中缺少所需 Python 包。",
+        fix_suggestions_en: &[
+            "Install dependency in the same interpreter: python -m pip install <package>.",
+            "Ensure IDE and terminal use the same virtual environment.",
+        ],
+        fix_suggestions_zh: &[
+            "在同一解释器中安装依赖：python -m pip install <package>。",
+            "确保 IDE 与终端使用同一虚拟环境。",
+        ],
+    },
+    Rule {
+        id: "pip_externally_managed",
+        category: Category::Permission,
+        title: "Python environment is externally managed",
+        patterns: &[
+            "externally-managed-environment",
+            "this environment is externally managed",
+        ],
+        verify_commands: &["python -m pip -V", "python -m venv .venv"],
+        cause_en:
+            "System Python is protected by distribution policy and blocks global pip install.",
+        cause_zh: "系统 Python 受发行版策略保护，禁止全局 pip 安装。",
+        fix_suggestions_en: &[
+            "Create and use a virtual environment for package installation.",
+            "Use distribution package manager if system-wide install is required.",
+        ],
+        fix_suggestions_zh: &[
+            "创建并使用虚拟环境安装依赖。",
+            "若必须全局安装，请使用发行版包管理器。",
+        ],
+    },
+    Rule {
+        id: "pip_ssl_module_missing",
+        category: Category::Cert,
+        title: "Python SSL module unavailable",
+        patterns: &["ssl module in python is not available"],
+        verify_commands: &["python -c \"import ssl; print(ssl.OPENSSL_VERSION)\""],
+        cause_en: "Python build lacks SSL support, causing TLS package download failures.",
+        cause_zh: "Python 构建缺少 SSL 支持，导致 TLS 下载失败。",
+        fix_suggestions_en: &[
+            "Use a Python build with OpenSSL support.",
+            "Reinstall Python from official package source.",
+        ],
+        fix_suggestions_zh: &[
+            "使用带 OpenSSL 支持的 Python 构建。",
+            "从官方来源重新安装 Python。",
+        ],
+    },
+    Rule {
+        id: "pip_wheel_build_failed",
+        category: Category::Toolchain,
+        title: "pip wheel build failed",
+        patterns: &[
+            "failed building wheel for",
+            "error: subprocess-exited-with-error",
+        ],
+        verify_commands: &[
+            "python -m pip --version",
+            "gcc --version",
+            "python -m pip debug --verbose",
+        ],
+        cause_en: "Native build prerequisites are missing for one or more Python packages.",
+        cause_zh: "构建某些 Python 包所需的本地编译依赖缺失。",
+        fix_suggestions_en: &[
+            "Install compiler toolchain and Python development headers.",
+            "Prefer prebuilt wheels compatible with current platform.",
+        ],
+        fix_suggestions_zh: &[
+            "安装编译工具链与 Python 开发头文件。",
+            "优先使用与当前平台兼容的预编译 wheel。",
+        ],
+    },
+    Rule {
+        id: "npm_dependency_conflict",
+        category: Category::Dependency,
+        title: "npm dependency tree conflict",
+        patterns: &[
+            "npm err! code eresolve",
+            "unable to resolve dependency tree",
+        ],
+        verify_commands: &["npm -v", "npm ls --depth=0"],
+        cause_en: "Declared dependency versions are mutually incompatible.",
+        cause_zh: "声明的依赖版本之间存在不兼容约束。",
+        fix_suggestions_en: &[
+            "Align peer dependency versions in package.json.",
+            "Regenerate lockfile after updating conflicting dependencies.",
+        ],
+        fix_suggestions_zh: &[
+            "在 package.json 中对齐 peer 依赖版本。",
+            "更新冲突依赖后重新生成 lockfile。",
+        ],
+    },
+    Rule {
+        id: "npm_permission_denied",
+        category: Category::Permission,
+        title: "npm permission denied",
+        patterns: &["npm err! code eacces", "npm err! syscall"],
+        verify_commands: &["npm config get prefix", "ls -ld ~/.npm"],
+        cause_en: "Current user lacks write permission to npm cache/prefix directory.",
+        cause_zh: "当前用户对 npm 缓存或 prefix 目录无写权限。",
+        fix_suggestions_en: &[
+            "Use a user-writable npm prefix or node version manager.",
+            "Avoid global installs into protected system directories.",
+        ],
+        fix_suggestions_zh: &[
+            "将 npm prefix 配置到用户可写目录或使用版本管理器。",
+            "避免向受保护系统目录执行全局安装。",
+        ],
+    },
+    Rule {
+        id: "npm_registry_timeout",
+        category: Category::Network,
+        title: "npm registry request timed out",
+        patterns: &["npm err! code etimedout", "network timeout at"],
+        verify_commands: &[
+            "npm config get registry",
+            "curl -I https://registry.npmjs.org",
+        ],
+        cause_en: "Network path to npm registry is unstable or blocked by proxy/firewall.",
+        cause_zh: "到 npm registry 的网络链路不稳定，或被代理/防火墙拦截。",
+        fix_suggestions_en: &[
+            "Verify proxy and DNS settings for current shell.",
+            "Retry after confirming registry reachability with curl HEAD.",
+        ],
+        fix_suggestions_zh: &[
+            "检查当前 shell 的代理与 DNS 设置。",
+            "先用 curl HEAD 确认可达，再重试安装。",
+        ],
+    },
+    Rule {
+        id: "npm_registry_not_found",
+        category: Category::Dependency,
+        title: "npm package not found in registry",
+        patterns: &["npm err! 404 not found", "is not in this registry"],
+        verify_commands: &["npm view <package> version", "npm config get registry"],
+        cause_en: "Package name/version is incorrect or not available in configured registry.",
+        cause_zh: "包名/版本错误，或当前 registry 中不存在该包。",
+        fix_suggestions_en: &[
+            "Verify package name and version in package.json.",
+            "Check whether private registry requires authentication.",
+        ],
+        fix_suggestions_zh: &[
+            "核对 package.json 中的包名与版本。",
+            "确认私有 registry 是否需要登录认证。",
+        ],
+    },
+    Rule {
+        id: "npm_package_json_missing",
+        category: Category::Path,
+        title: "package.json missing",
+        patterns: &["npm err! enoent", "could not read package.json"],
+        verify_commands: &["pwd", "ls -la", "cat package.json"],
+        cause_en: "Current working directory is not a Node project root.",
+        cause_zh: "当前工作目录不是 Node 项目根目录。",
+        fix_suggestions_en: &[
+            "Run npm commands in directory that contains package.json.",
+            "Ensure CI checkout path matches expected project root.",
+        ],
+        fix_suggestions_zh: &[
+            "在包含 package.json 的目录中执行 npm 命令。",
+            "确认 CI 检出路径与项目根目录一致。",
+        ],
+    },
+    Rule {
+        id: "git_ssl_certificate_error",
+        category: Category::Cert,
+        title: "Git SSL certificate verification error",
+        patterns: &[
+            "ssl certificate problem",
+            "server certificate verification failed",
+        ],
+        verify_commands: &[
+            "git config --list --show-origin",
+            "curl -I https://github.com",
+        ],
+        cause_en: "TLS trust chain is invalid for current Git HTTPS requests.",
+        cause_zh: "当前 Git HTTPS 请求的 TLS 信任链无效。",
+        fix_suggestions_en: &[
+            "Import required CA certificate into trust store.",
+            "Avoid disabling SSL verify globally.",
+        ],
+        fix_suggestions_zh: &["将所需 CA 证书导入系统信任链。", "避免全局关闭 SSL 校验。"],
+    },
+    Rule {
+        id: "git_index_lock_exists",
+        category: Category::Dependency,
+        title: "Git index lock exists",
+        patterns: &["another git process seems to be running", ".git/index.lock"],
+        verify_commands: &["ps -ef | rg git", "ls -l .git/index.lock"],
+        cause_en: "Previous Git operation terminated unexpectedly and left a lock file.",
+        cause_zh: "上一次 Git 操作异常结束，残留锁文件。",
+        fix_suggestions_en: &[
+            "Ensure no active git process is running.",
+            "Remove stale lock only after confirming no running git process.",
+        ],
+        fix_suggestions_zh: &["先确认无活跃 git 进程。", "确认后再清理残留锁文件。"],
+    },
+    Rule {
+        id: "docker_compose_not_found",
+        category: Category::Path,
+        title: "Docker Compose command unavailable",
+        patterns: &[
+            "docker: 'compose' is not a docker command",
+            "docker-compose: command not found",
+        ],
+        verify_commands: &["docker compose version", "docker --help"],
+        cause_en:
+            "Docker Compose plugin is not installed or not discoverable by current Docker CLI.",
+        cause_zh: "Docker Compose 插件未安装，或当前 Docker CLI 无法发现该插件。",
+        fix_suggestions_en: &[
+            "Install Docker Compose v2 plugin compatible with current Docker CLI.",
+            "Verify Docker CLI plugin path configuration.",
+        ],
+        fix_suggestions_zh: &[
+            "安装与当前 Docker CLI 兼容的 Docker Compose v2 插件。",
+            "检查 Docker CLI 插件路径配置。",
+        ],
+    },
+    Rule {
+        id: "docker_socket_permission_denied",
+        category: Category::Permission,
+        title: "No permission to access Docker socket",
+        patterns: &[
+            "permission denied while trying to connect to the docker daemon socket",
+            "docker daemon socket",
+        ],
+        verify_commands: &["id", "ls -l /var/run/docker.sock", "groups"],
+        cause_en: "Current user is not allowed to access Docker daemon socket.",
+        cause_zh: "当前用户无权限访问 Docker daemon socket。",
+        fix_suggestions_en: &[
+            "Use a user account with docker group membership.",
+            "Re-login session after group membership changes.",
+        ],
+        fix_suggestions_zh: &[
+            "使用属于 docker 组的用户运行命令。",
+            "变更组权限后重新登录会话。",
+        ],
+    },
+    Rule {
+        id: "docker_no_space_left",
+        category: Category::Dependency,
+        title: "Docker storage full",
+        patterns: &["no space left on device"],
+        verify_commands: &["docker system df", "df -h"],
+        cause_en: "Disk space is insufficient for image/layer extraction or build cache.",
+        cause_zh: "磁盘空间不足，无法完成镜像层解压或构建缓存写入。",
+        fix_suggestions_en: &[
+            "Prune unused images and build cache.",
+            "Increase disk allocation for Docker data root.",
+        ],
+        fix_suggestions_zh: &[
+            "清理未使用镜像和构建缓存。",
+            "扩大 Docker 数据目录可用磁盘容量。",
+        ],
+    },
+    Rule {
+        id: "javac_not_found",
+        category: Category::Path,
+        title: "JDK compiler not found",
+        patterns: &["javac: command not found", "'javac' is not recognized"],
+        verify_commands: &["java -version", "javac -version", "echo $JAVA_HOME"],
+        cause_en: "JRE exists but JDK tools are missing from PATH.",
+        cause_zh: "仅有 JRE 或 PATH 缺少 JDK 工具。",
+        fix_suggestions_en: &[
+            "Install JDK and ensure javac is in PATH.",
+            "Set JAVA_HOME to JDK root instead of JRE path.",
+        ],
+        fix_suggestions_zh: &[
+            "安装 JDK 并确保 PATH 包含 javac。",
+            "将 JAVA_HOME 指向 JDK 根目录而非 JRE。",
+        ],
+    },
+    Rule {
+        id: "java_class_version_mismatch",
+        category: Category::Version,
+        title: "Java class version mismatch",
+        patterns: &[
+            "unsupportedclassversionerror",
+            "has been compiled by a more recent version",
+        ],
+        verify_commands: &["java -version", "javac -version"],
+        cause_en: "Runtime JRE version is lower than bytecode target version.",
+        cause_zh: "运行时 JRE 版本低于字节码目标版本。",
+        fix_suggestions_en: &[
+            "Align runtime and build JDK major versions.",
+            "Rebuild artifact with target version compatible with runtime.",
+        ],
+        fix_suggestions_zh: &[
+            "统一运行时与构建时 JDK 主版本。",
+            "按运行环境支持版本重新构建产物。",
+        ],
+    },
+    Rule {
+        id: "maven_not_found",
+        category: Category::Path,
+        title: "Maven executable not found",
+        patterns: &["mvn: command not found", "'mvn' is not recognized"],
+        verify_commands: &["mvn -v", "which mvn", "where mvn"],
+        cause_en: "Maven is not installed or not present in PATH.",
+        cause_zh: "Maven 未安装，或未加入 PATH。",
+        fix_suggestions_en: &[
+            "Install Maven and reopen terminal.",
+            "Verify Maven bin directory is configured in PATH.",
+        ],
+        fix_suggestions_zh: &[
+            "安装 Maven 后重启终端。",
+            "确认 Maven bin 目录已加入 PATH。",
+        ],
+    },
+    Rule {
+        id: "cargo_not_found",
+        category: Category::Path,
+        title: "Cargo executable not found",
+        patterns: &["cargo: command not found", "'cargo' is not recognized"],
+        verify_commands: &["cargo -V", "which cargo", "where cargo"],
+        cause_en: "Rust toolchain is not installed or cargo bin path is missing.",
+        cause_zh: "Rust 工具链未安装，或 cargo bin 路径缺失。",
+        fix_suggestions_en: &[
+            "Install Rust via rustup and reopen shell.",
+            "Ensure ~/.cargo/bin is present in PATH.",
+        ],
+        fix_suggestions_zh: &[
+            "通过 rustup 安装 Rust 并重启 shell。",
+            "确保 PATH 包含 ~/.cargo/bin。",
+        ],
+    },
+    Rule {
+        id: "rustc_not_found",
+        category: Category::Path,
+        title: "rustc executable not found",
+        patterns: &["rustc: command not found", "'rustc' is not recognized"],
+        verify_commands: &["rustc -V", "which rustc", "where rustc"],
+        cause_en: "Rust compiler is unavailable in current environment.",
+        cause_zh: "当前环境中 Rust 编译器不可用。",
+        fix_suggestions_en: &[
+            "Install rustup toolchain and verify rustc in PATH.",
+            "Use the same shell profile where rustup env is loaded.",
+        ],
+        fix_suggestions_zh: &[
+            "安装 rustup 工具链并确认 PATH 可访问 rustc。",
+            "使用已加载 rustup 环境的 shell 配置。",
+        ],
+    },
+    Rule {
+        id: "cargo_target_missing",
+        category: Category::Dependency,
+        title: "Rust target not installed",
+        patterns: &[
+            "target may not be installed",
+            "consider downloading the target with `rustup target add`",
+        ],
+        verify_commands: &["rustup target list --installed", "rustc -Vv"],
+        cause_en: "Requested Rust compilation target is not installed locally.",
+        cause_zh: "请求的 Rust 编译目标在本地未安装。",
+        fix_suggestions_en: &[
+            "Install missing target with rustup target add <triple>.",
+            "Ensure build scripts use installed target triple.",
+        ],
+        fix_suggestions_zh: &[
+            "使用 rustup target add <triple> 安装缺失目标。",
+            "确保构建脚本使用已安装的目标三元组。",
+        ],
+    },
+    Rule {
+        id: "cargo_pkg_config_missing",
+        category: Category::Toolchain,
+        title: "pkg-config missing for native dependency build",
+        patterns: &["pkg-config command could not be found"],
+        verify_commands: &[
+            "pkg-config --version",
+            "which pkg-config",
+            "where pkg-config",
+        ],
+        cause_en: "Native crate build requires pkg-config but executable is missing.",
+        cause_zh: "本地依赖构建需要 pkg-config，但系统缺少该工具。",
+        fix_suggestions_en: &[
+            "Install pkg-config and reopen terminal.",
+            "Verify PKG_CONFIG_PATH if custom library locations are used.",
+        ],
+        fix_suggestions_zh: &[
+            "安装 pkg-config 后重启终端。",
+            "若使用自定义库路径，请检查 PKG_CONFIG_PATH。",
+        ],
+    },
+    Rule {
+        id: "cargo_openssl_missing",
+        category: Category::Dependency,
+        title: "OpenSSL development files missing",
+        patterns: &[
+            "could not find directory of openssl installation",
+            "openssl-sys",
+        ],
+        verify_commands: &["openssl version -a", "pkg-config --libs openssl"],
+        cause_en: "OpenSSL headers/libs are missing or not discoverable for build.",
+        cause_zh: "构建所需 OpenSSL 头文件/库缺失，或无法被发现。",
+        fix_suggestions_en: &[
+            "Install OpenSSL development package and pkg-config metadata.",
+            "Set OPENSSL_DIR when using non-default installation path.",
+        ],
+        fix_suggestions_zh: &[
+            "安装 OpenSSL 开发包及 pkg-config 元数据。",
+            "若使用非默认路径，请设置 OPENSSL_DIR。",
+        ],
+    },
+    Rule {
+        id: "go_not_found",
+        category: Category::Path,
+        title: "Go executable not found",
+        patterns: &["go: command not found", "'go' is not recognized"],
+        verify_commands: &["go version", "which go", "where go"],
+        cause_en: "Go toolchain is not installed or not in PATH.",
+        cause_zh: "Go 工具链未安装，或当前 PATH 不可用。",
+        fix_suggestions_en: &[
+            "Install Go and reopen terminal/IDE.",
+            "Ensure go binary directory is included in PATH.",
+        ],
+        fix_suggestions_zh: &["安装 Go 后重启终端/IDE。", "确保 PATH 包含 go 可执行目录。"],
+    },
+    Rule {
+        id: "go_checksum_mismatch",
+        category: Category::Dependency,
+        title: "Go module checksum mismatch",
+        patterns: &["checksum mismatch", "go.sum"],
+        verify_commands: &["go env GOPROXY", "go mod verify"],
+        cause_en: "Downloaded module checksum differs from expected go.sum entry.",
+        cause_zh: "下载模块校验和与 go.sum 记录不一致。",
+        fix_suggestions_en: &[
+            "Verify module source/proxy and integrity before updating checksums.",
+            "Use trusted GOPROXY and clean corrupted module cache.",
+        ],
+        fix_suggestions_zh: &[
+            "更新校验前先确认模块来源与完整性。",
+            "使用可信 GOPROXY 并清理损坏模块缓存。",
+        ],
+    },
+    Rule {
+        id: "systemd_not_booted",
+        category: Category::Wsl,
+        title: "systemd is not available in current environment",
+        patterns: &[
+            "system has not been booted with systemd",
+            "failed to connect to bus: host is down",
+        ],
+        verify_commands: &["ps -p 1 -o comm=", "cat /proc/1/comm"],
+        cause_en: "Current runtime is not booted with systemd (common in WSL/container).",
+        cause_zh: "当前运行环境并非以 systemd 启动（WSL/容器常见）。",
+        fix_suggestions_en: &[
+            "Avoid relying on systemctl in non-systemd environments.",
+            "Use runtime-specific daemon startup path (Docker Desktop/entrypoint/supervisor).",
+        ],
+        fix_suggestions_zh: &[
+            "在非 systemd 环境避免依赖 systemctl。",
+            "改用运行时对应的守护进程启动方式（Docker Desktop/entrypoint/supervisor）。",
+        ],
     },
 ];
 
@@ -667,6 +1160,83 @@ mod tests {
                 "curl: (6) Could not resolve host: github.com",
                 "dns_resolution_failed",
             ),
+            ("node: command not found", "node_not_found"),
+            ("git: command not found", "git_not_found"),
+            (
+                "ModuleNotFoundError: No module named 'requests'",
+                "python_module_not_found",
+            ),
+            (
+                "error: externally-managed-environment",
+                "pip_externally_managed",
+            ),
+            (
+                "failed building wheel for cryptography",
+                "pip_wheel_build_failed",
+            ),
+            (
+                "npm ERR! code ERESOLVE\nunable to resolve dependency tree",
+                "npm_dependency_conflict",
+            ),
+            (
+                "npm ERR! code EACCES\nnpm ERR! syscall open",
+                "npm_permission_denied",
+            ),
+            (
+                "npm ERR! code ETIMEDOUT\nnetwork timeout at: https://registry.npmjs.org",
+                "npm_registry_timeout",
+            ),
+            (
+                "npm ERR! 404 Not Found - GET https://registry.npmjs.org/pkg - Not found",
+                "npm_registry_not_found",
+            ),
+            (
+                "npm ERR! enoent Could not read package.json",
+                "npm_package_json_missing",
+            ),
+            (
+                "fatal: unable to access 'https://example.com': SSL certificate problem: unable to get local issuer certificate",
+                "git_ssl_certificate_error",
+            ),
+            (
+                "fatal: Unable to create '.git/index.lock': File exists.\nanother git process seems to be running",
+                "git_index_lock_exists",
+            ),
+            (
+                "docker: 'compose' is not a docker command.",
+                "docker_compose_not_found",
+            ),
+            (
+                "Got permission denied while trying to connect to the Docker daemon socket",
+                "docker_socket_permission_denied",
+            ),
+            ("no space left on device", "docker_no_space_left"),
+            ("javac: command not found", "javac_not_found"),
+            (
+                "java.lang.UnsupportedClassVersionError: class has been compiled by a more recent version",
+                "java_class_version_mismatch",
+            ),
+            ("mvn: command not found", "maven_not_found"),
+            ("cargo: command not found", "cargo_not_found"),
+            ("rustc: command not found", "rustc_not_found"),
+            (
+                "error: target may not be installed",
+                "cargo_target_missing",
+            ),
+            (
+                "pkg-config command could not be found",
+                "cargo_pkg_config_missing",
+            ),
+            (
+                "Could not find directory of OpenSSL installation and this `-sys` crate cannot proceed",
+                "cargo_openssl_missing",
+            ),
+            ("go: command not found", "go_not_found"),
+            ("go.sum: checksum mismatch", "go_checksum_mismatch"),
+            (
+                "System has not been booted with systemd as init system (PID 1). Can't operate.",
+                "systemd_not_booted",
+            ),
         ];
 
         for (log, expected) in fixtures {
@@ -725,6 +1295,14 @@ mod tests {
         assert!(hits
             .iter()
             .any(|item| item.id == "ide_environment_mismatch"));
+    }
+
+    #[test]
+    fn should_have_reasonable_rule_coverage() {
+        assert!(
+            super::RULES.len() >= 40,
+            "rule coverage dropped unexpectedly"
+        );
     }
 
     use std::collections::HashSet;
